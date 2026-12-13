@@ -1,0 +1,25 @@
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+RUN groupadd --system agentflow \
+    && useradd --system --gid agentflow --create-home \
+        --home-dir /home/agentflow agentflow
+
+COPY requirements.txt ./
+RUN python -m pip install -r requirements.txt
+
+COPY --chown=agentflow:agentflow app ./app
+COPY --chown=agentflow:agentflow alembic ./alembic
+COPY --chown=agentflow:agentflow alembic.ini ./
+
+USER agentflow
+
+EXPOSE 8000 8001
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

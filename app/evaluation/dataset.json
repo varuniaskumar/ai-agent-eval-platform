@@ -1,0 +1,42 @@
+[
+  {
+    "agent": "technical",
+    "input": "How can I fix a ModuleNotFoundError in a Python project?",
+    "expected_output": "Check that the package is installed in the selected Python environment, activate the intended virtual environment, install the missing package there, and verify that the editor and terminal use the same interpreter."
+  },
+  {
+    "agent": "analysis",
+    "input": "What is the percentage increase from 80 to 100?",
+    "expected_output": "The increase is 20. Divide 20 by the original value 80 and multiply by 100, so the percentage increase is 25%."
+  },
+  {
+    "agent": "support",
+    "input": "I cannot connect AgentFlow to my local Ollama server. What should I check?",
+    "expected_output": "Confirm that Ollama is running, that OLLAMA_BASE_URL points to the reachable Ollama server (localhost commonly uses port 11434), and that the configured model is available. Then retry the connection."
+  },
+  {
+    "agent": "general",
+    "input": "Suggest a simple way to plan a focused study session.",
+    "expected_output": "Choose one clear goal, work in a focused timed block, take a short break, and review what you completed before planning the next block."
+  },
+  {
+    "agent": "technical",
+    "input": "How do I run a FastAPI application from the project root?",
+    "expected_output": "Activate the project environment, install the dependencies, and run uvicorn app.main:app --host 0.0.0.0 --port 8000. Open the health route or FastAPI documentation to verify startup."
+  },
+  {
+    "agent": "analysis",
+    "input": "Sales were 240 last month and 300 this month. Calculate the growth rate.",
+    "expected_output": "The increase is 60. Divide 60 by 240 and multiply by 100, giving a 25 percent growth rate."
+  },
+  {
+    "agent": "support",
+    "input": "The Docker backend cannot reach Ollama on my host. What should I verify?",
+    "expected_output": "Verify that Ollama is running on the host, that Docker is configured to use host.docker.internal, and that DOCKER_OLLAMA_BASE_URL is a reachable HTTP URL. Confirm the model exists and retry."
+  },
+  {
+    "agent": "general",
+    "input": "What is a clear way to write the next step in a project task?",
+    "expected_output": "Write one specific, achievable action with a clear outcome and no ambiguous next step."
+  }
+]

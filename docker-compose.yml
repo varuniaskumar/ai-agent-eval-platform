@@ -1,0 +1,160 @@
+services:
+  mysql:
+    image: mysql:8.4.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agentflow}
+      MYSQL_USER: ${MYSQL_USER:-agentflow_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - agentflow
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping --host=127.0.0.1 --user=root --password=$${MYSQL_ROOT_PASSWORD} --silent",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  migrate:
+    image: agentflow-backend
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: "mysql+asyncmy://${MYSQL_USER:-agentflow_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}@mysql:3306/${MYSQL_DATABASE:-agentflow}?allow_public_key_retrieval=true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - agentflow
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  mcp:
+    image: agentflow-backend
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      MCP_TRANSPORT: streamable-http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8001"
+      MCP_STREAMABLE_HTTP_PATH: /mcp
+    command: ["python", "-m", "app.mcp.server"]
+    expose:
+      - "8001"
+    networks:
+      - agentflow
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; socket.create_connection(('127.0.0.1', 8001), timeout=2).close()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    image: agentflow-backend
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      DATABASE_URL: "mysql+asyncmy://${MYSQL_USER:-agentflow_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}@mysql:3306/${MYSQL_DATABASE:-agentflow}?allow_public_key_retrieval=true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-60}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      LLM_RETRY_BASE_DELAY: ${LLM_RETRY_BASE_DELAY:-0.5}
+      LLM_RETRY_MAX_DELAY: ${LLM_RETRY_MAX_DELAY:-8}
+      LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-}
+      LLM_ALLOW_CROSS_PROVIDER_FALLBACK: ${LLM_ALLOW_CROSS_PROVIDER_FALLBACK:-false}
+      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      TAVILY_REQUEST_TIMEOUT: ${TAVILY_REQUEST_TIMEOUT:-10}
+      ENABLE_MCP: ${DOCKER_ENABLE_MCP:-true}
+      MCP_SERVER_URL: http://mcp:8001/mcp
+      MCP_REQUEST_TIMEOUT: ${MCP_REQUEST_TIMEOUT:-10}
+      AGENTFLOW_MAX_HISTORY_TURNS: ${AGENTFLOW_MAX_HISTORY_TURNS:-5}
+      AGENTFLOW_MAX_TOOL_ITERATIONS: ${AGENTFLOW_MAX_TOOL_ITERATIONS:-4}
+      AGENTFLOW_EVALUATION_PROVIDER: ${AGENTFLOW_EVALUATION_PROVIDER:-ollama}
+      AGENTFLOW_EVALUATION_MODEL: ${AGENTFLOW_EVALUATION_MODEL:-llama3.2}
+      AGENTFLOW_INPUT_COST_PER_MILLION: ${AGENTFLOW_INPUT_COST_PER_MILLION:-}
+      AGENTFLOW_OUTPUT_COST_PER_MILLION: ${AGENTFLOW_OUTPUT_COST_PER_MILLION:-}
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      mcp:
+        condition: service_healthy
+    networks:
+      - agentflow
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    image: agentflow-frontend
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    environment:
+      AGENTFLOW_API_URL: ${DOCKER_AGENTFLOW_API_URL:-http://backend:8000}
+    ports:
+      - "8501:8501"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - agentflow
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2).read()",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  agentflow:
+    driver: bridge
+
+volumes:
+  mysql_data:
